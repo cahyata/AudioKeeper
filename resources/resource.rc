@@ -20,7 +20,7 @@ BEGIN
         BLOCK "040904b0"
         BEGIN
             VALUE "CompanyName", "AudioKeeper"
-            VALUE "FileDescription", "AudioKeeper - Lightweight speaker keep-alive utility"
+            VALUE "FileDescription", "AudioKeeper"
             VALUE "FileVersion", "1.0.0.0"
             VALUE "InternalName", "AudioKeeper"
             VALUE "OriginalFilename", "AudioKeeper.exe"
