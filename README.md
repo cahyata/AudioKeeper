@@ -48,9 +48,7 @@ AudioKeeper is engineered in pure **native C++20 (Win32 + WASAPI)** so you get a
   - Switch to headphones? AudioKeeper drops cleanly to Standby (releasing the WASAPI stream for 0% CPU). Unplugged speakers stay saved as `Offline` and resume automatically on reconnect.
 - **Smart Power & System Awareness**:
   - Automatically pauses when Windows output is muted, on Lock Screen (`Win+L`), or during System Sleep, and recovers cleanly on wake.
-  - Dynamic **System Tray** icon (Emerald Active, Amber Standby, Slate Paused) with right-click quick controls.
-- **Native Windows 11 Fluent 2 Interface**:
-  - Uses `Segoe UI Variable`, live Light/Dark mode switching, live Windows System Accent Color, Per-Monitor DPI v2 scaling, custom Fluent dropdowns, anti-aliased sliders, and 60fps on-demand micro-animations.
+  - Dynamic **System Tray** icon (Active, Standby, Paused) with right-click quick controls.
 - **Zero-Footprint Portability**:
   - Saves settings to `audiokeeper.ini` next to `AudioKeeper.exe` (falls back to `%APPDATA%\AudioKeeper\config.ini` in read-only folders).
   - Optional **Run at Windows startup** via user-scope `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` (no UAC prompt). To uninstall, turn off startup and delete the `.exe`.
@@ -77,39 +75,18 @@ smart_hold_ms=200
 smart_threshold_dbfs=-70.0
 ```
 
-## Building from Source
+<details>
+<summary>Build from source</summary>
 
-### Prerequisites
-- Windows 10 or Windows 11 (x64)
-- Visual Studio 2022 or Visual Studio Build Tools with **Desktop development with C++** (MSVC + Windows SDK + CMake)
-
-### 1-Click Build & Unit Tests
+Requires Windows 10/11 (x64) and Visual Studio 2022 / Build Tools with the **Desktop development with C++** workload.
 
 ```cmd
 build.bat
 ```
 
-Debug build:
+Outputs `build\Release\AudioKeeper.exe` and runs the unit test suite via `ctest`.
 
-```cmd
-build.bat debug
-```
-
-Artifacts:
-- Release binary: `build\Release\AudioKeeper.exe`
-- Core unit tests: `build\Release\audiokeeper_tests.exe` (run automatically via `ctest`)
-
-## Architecture
-
-```text
-src/
-  main.cpp                  Single-instance guard, CLI flags (--minimized), portable config bootstrap
-  core/                     Platform-independent DSP, UTF-8 INI config, and playback state machine
-  win/                      Event-driven WASAPI render engine, device/volume/session monitors, startup
-  ui/                       Native Windows 11 Fluent 2 UI, SmoothSlider, FluentDropdown, DeviceList, TrayIcon
-resources/                  Per-Monitor DPI v2 manifest & version metadata
-tests/                      Zero-dependency C++20 unit test suite for DSP, config, and state machine
-```
+</details>
 
 ## License
 
