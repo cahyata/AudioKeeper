@@ -24,6 +24,10 @@ if(MSVC)
     )
 endif()
 
+set_source_files_properties(resources/resource.rc PROPERTIES
+    OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/resources/audiokeeper.ico;${CMAKE_CURRENT_SOURCE_DIR}/resources/app.manifest"
+)
+
 add_executable(AudioKeeper WIN32
     src/main.cpp
     src/win/audio_device_monitor.cpp
