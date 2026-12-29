@@ -14,18 +14,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Configure CMake (Release)
-        run: cmake -S . -B build/Release -G "Visual Studio 17 2022" -A x64
-
-      - name: Build Release
-        run: cmake --build build/Release --config Release --parallel
-
-      - name: Run Unit Tests
-        run: ctest --test-dir build/Release -C Release --output-on-failure
+      - name: Build Release and Run Unit Tests
+        shell: cmd
+        run: build.bat
 
       - name: Upload AudioKeeper.exe artifact
         uses: actions/upload-artifact@v4
         with:
           name: AudioKeeper-win64
-          path: build/Release/Release/AudioKeeper.exe
+          path: build/Release/AudioKeeper.exe
           if-no-files-found: error

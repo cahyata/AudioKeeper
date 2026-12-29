@@ -15,21 +15,16 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Configure CMake (Release)
-        run: cmake -S . -B build/Release -G "Visual Studio 17 2022" -A x64
-
-      - name: Build Release
-        run: cmake --build build/Release --config Release --parallel
-
-      - name: Run Unit Tests
-        run: ctest --test-dir build/Release -C Release --output-on-failure
+      - name: Build Release and Run Unit Tests
+        shell: cmd
+        run: build.bat
 
       - name: Package Release Assets
         shell: pwsh
         run: |
           $tag = "${{ github.ref_name }}"
           New-Item -ItemType Directory -Path release_assets -Force | Out-Null
-          Copy-Item "build/Release/Release/AudioKeeper.exe" "release_assets/AudioKeeper.exe"
+          Copy-Item "build/Release/AudioKeeper.exe" "release_assets/AudioKeeper.exe"
           Compress-Archive -Path "release_assets/AudioKeeper.exe", "LICENSE", "README.md" -DestinationPath "release_assets/AudioKeeper-$tag-win64.zip" -Force
           $hashes = Get-ChildItem release_assets | Sort-Object Name | ForEach-Object {
             $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
