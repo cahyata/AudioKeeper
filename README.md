@@ -6,9 +6,9 @@
 
 Stop speakers, soundbars, monitor audio, DACs, and Bluetooth headsets from clipping the first second of every notification, video, or call.
 
-[![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0067C0?style=flat-square&logo=windows)](https://github.com)
-[![Stack](https://img.shields.io/badge/C%2B%2B20-Win32%20%2B%20WASAPI-22C55E?style=flat-square)](https://github.com)
-[![Size](https://img.shields.io/badge/Portable-~475%20KB-F59E0B?style=flat-square)](https://github.com)
+[![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0067C0?style=flat-square&logo=windows)](https://github.com/cahyata/AudioKeeper/releases/latest)
+[![Stack](https://img.shields.io/badge/C%2B%2B20-Win32%20%2B%20WASAPI-22C55E?style=flat-square)](https://github.com/cahyata/AudioKeeper)
+[![Size](https://img.shields.io/badge/Portable-~500%20KB-F59E0B?style=flat-square)](https://github.com/cahyata/AudioKeeper/releases/latest)
 [![License](https://img.shields.io/badge/License-MIT-71717A?style=flat-square)](LICENSE)
 
 </div>
