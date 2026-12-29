@@ -30,11 +30,9 @@ AudioKeeper is engineered in pure **native C++20 (Win32 + WASAPI)** so you get a
 - **Zero external dependencies** (built-in Windows DLLs only; no `.NET` or VC++ Redist)
 - **100% offline** (no network calls, no telemetry, no virtual audio drivers)
 
-<!-- Tip: Drop a screenshot at docs/screenshot.png and uncomment below for instant visual appeal
 <p align="center">
   <img src="docs/screenshot.png" alt="AudioKeeper on Windows 11" width="420" />
 </p>
--->
 
 ## Key Features
 
