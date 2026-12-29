@@ -30,26 +30,58 @@ Rgb BadgeColor(ak::TrayVisualState state) {
         case ak::TrayVisualState::Standby:
             return { 245.0, 158.0, 11.0 };  // #F59E0B Amber
         case ak::TrayVisualState::Paused:
-            return { 113.0, 113.0, 122.0 }; // #71717A Slate
+            return { 138.0, 147.0, 162.0 }; // #8A93A2 Slate
     }
-    return { 113.0, 113.0, 122.0 };
+    return { 138.0, 147.0, 162.0 };
 }
 
-double DistancePointToSegment(
-    double px, double py,
-    double ax, double ay,
-    double bx, double by) {
-    const double dx = bx - ax;
-    const double dy = by - ay;
-    const double lenSq = dx * dx + dy * dy;
-    if (lenSq <= 1e-12) {
-        return std::hypot(px - ax, py - ay);
+double SdRoundedBox(double px, double py, double cx, double cy, double hx, double hy, double rad) {
+    const double r = std::clamp(rad, 0.0, std::min(hx, hy));
+    const double dx = std::abs(px - cx) - (hx - r);
+    const double dy = std::abs(py - cy) - (hy - r);
+    const double ox = std::max(dx, 0.0);
+    const double oy = std::max(dy, 0.0);
+    return std::hypot(ox, oy) + std::min(std::max(dx, dy), 0.0) - r;
+}
+
+double SdArc(double px, double py, double cx, double cy, double radius, double halfAngleRad) {
+    const double dx = px - cx;
+    const double dy = py - cy;
+    const double ang = std::atan2(dy, dx);
+    if (std::abs(ang) <= halfAngleRad) {
+        return std::abs(std::hypot(dx, dy) - radius);
     }
-    double t = ((px - ax) * dx + (py - ay) * dy) / lenSq;
-    t = std::clamp(t, 0.0, 1.0);
-    const double projX = ax + t * dx;
-    const double projY = ay + t * dy;
-    return std::hypot(px - projX, py - projY);
+    const double ex = cx + radius * std::cos(halfAngleRad);
+    const double ey = cy + (dy >= 0.0 ? 1.0 : -1.0) * radius * std::sin(halfAngleRad);
+    return std::hypot(px - ex, py - ey);
+}
+
+// Signed distance to speaker trapezoid cone: (22.5,25.5)-(34.5,16.5)-(34.5,47.5)-(22.5,38.5) in 64x64 space
+double SdSpeakerCone(double u, double v) {
+    constexpr double x0 = 22.5;
+    constexpr double x1 = 34.5;
+    const double t = std::clamp((u - x0) / (x1 - x0), 0.0, 1.0);
+    const double halfH = 6.5 + t * 9.0; // 6.5 at x0 (y=25.5..38.5) -> 15.5 at x1 (y=16.5..47.5)
+    const double dv = std::abs(v - 32.0);
+
+    // Distance to the 4 edges of the symmetric trapezoid
+    const double dLeft = x0 - u;
+    const double dRight = u - x1;
+    // Slanted top/bottom edge normal: slope = 9/12 = 0.75 -> unit normal = (-0.6, 0.8)
+    const double dSlant = (dv - halfH) * 0.8;
+    const double signedMax = std::max({ dLeft, dRight, dSlant });
+    if (signedMax <= 0.0) {
+        return signedMax;
+    }
+    // Outside: exact distance to nearest edge/corner
+    const double cx = std::clamp(u, x0, x1);
+    const double cy = 32.0 + (v >= 32.0 ? 1.0 : -1.0) * std::min(dv, 6.5 + ((cx - x0) / (x1 - x0)) * 9.0);
+    // Project onto slanted edge if outside slant
+    double best = std::hypot(u - cx, v - cy);
+    if (u >= x0 && u <= x1 && dv > halfH) {
+        best = std::min(best, dSlant);
+    }
+    return best;
 }
 
 void CopyTooltip(wchar_t* dst, size_t dstCount, const std::wstring& text) {
@@ -69,28 +101,9 @@ void CopyTooltip(wchar_t* dst, size_t dstCount, const std::wstring& text) {
 HICON TrayIcon::CreateSineWaveIcon(ak::TrayVisualState state, int sizePx) {
     const int size = std::clamp(sizePx, 16, 128);
     constexpr int kSuper = 4;
-    const int hiSize = size * kSuper;
-
-    const double cx = (hiSize - 1) * 0.5;
-    const double cy = (hiSize - 1) * 0.5;
-    const double radius = hiSize * 0.455;
-    const double waveHalfWidth = radius * 0.62;
-    const double waveAmp = radius * 0.36;
-    const double strokeHalfWidth = hiSize * 0.068;
-
-    // Precompute single-cycle sine polyline in supersampled coordinates
-    constexpr int kSegments = 48;
-    std::array<double, kSegments + 1> wx{};
-    std::array<double, kSegments + 1> wy{};
-    for (int i = 0; i <= kSegments; ++i) {
-        const double t = static_cast<double>(i) / static_cast<double>(kSegments);
-        wx[i] = cx - waveHalfWidth + t * (2.0 * waveHalfWidth);
-        wy[i] = cy - std::sin(2.0 * kPi * t) * waveAmp;
-    }
 
     const Rgb bg = BadgeColor(state);
 
-    // Subtle crisp inner depth tint at edges + clean flat badge fill
     BITMAPV5HEADER bi{};
     bi.bV5Size = sizeof(BITMAPV5HEADER);
     bi.bV5Width = size;
@@ -117,6 +130,14 @@ HICON TrayIcon::CreateSineWaveIcon(ak::TrayVisualState state, int sizePx) {
 
     auto* pixels = static_cast<uint32_t*>(bits);
     constexpr double invSuperSq = 1.0 / static_cast<double>(kSuper * kSuper);
+    const double pxToUnit = 64.0 / static_cast<double>(size);
+    const double aaUnit = pxToUnit * 0.45; // smooth edge feather in 64x64 units
+
+    constexpr double kWave1Rad = 10.5;
+    constexpr double kWave2Rad = 18.0;
+    constexpr double kWaveHalfStroke = 2.35;
+    constexpr double kWave1HalfAng = 42.0 * kPi / 180.0;
+    constexpr double kWave2HalfAng = 45.0 * kPi / 180.0;
 
     for (int y = 0; y < size; ++y) {
         for (int x = 0; x < size; ++x) {
@@ -126,38 +147,35 @@ HICON TrayIcon::CreateSineWaveIcon(ak::TrayVisualState state, int sizePx) {
             double accB = 0.0;
 
             for (int sy = 0; sy < kSuper; ++sy) {
-                const double py = static_cast<double>(y * kSuper + sy);
+                const double v = (static_cast<double>(y) + (static_cast<double>(sy) + 0.5) / kSuper) * pxToUnit;
                 for (int sx = 0; sx < kSuper; ++sx) {
-                    const double px = static_cast<double>(x * kSuper + sx);
-                    const double distCenter = std::hypot(px - cx, py - cy);
+                    const double u = (static_cast<double>(x) + (static_cast<double>(sx) + 0.5) / kSuper) * pxToUnit;
 
-                    // Anti-aliased circular badge coverage (1.5 px feather in 4x space)
-                    const double badgeCov = std::clamp((radius + 0.75 - distCenter) / 1.5, 0.0, 1.0);
+                    // Option C: Windows 11 rounded squircle (3..61, rx=15)
+                    const double dSquircle = SdRoundedBox(u, v, 32.0, 32.0, 29.0, 29.0, 15.0);
+                    const double badgeCov = std::clamp(0.5 - dSquircle / (2.0 * aaUnit), 0.0, 1.0);
                     if (badgeCov <= 0.0) {
                         continue;
                     }
 
-                    double strokeCov = 0.0;
-                    // Quick bounding box reject before polyline distance loop
-                    if (std::abs(px - cx) <= waveHalfWidth + strokeHalfWidth + 2.0 &&
-                        std::abs(py - cy) <= waveAmp + strokeHalfWidth + 2.0) {
-                        double minDist = 1e9;
-                        for (int i = 0; i < kSegments; ++i) {
-                            const double d = DistancePointToSegment(
-                                px, py, wx[i], wy[i], wx[i + 1], wy[i + 1]);
-                            if (d < minDist) {
-                                minDist = d;
-                            }
-                        }
-                        strokeCov = std::clamp((strokeHalfWidth + 0.75 - minDist) / 1.5, 0.0, 1.0);
-                    }
+                    // Speaker body (rounded rect 12.5..24, 25.5..38.5) + trapezoid cone
+                    const double dBody = SdRoundedBox(u, v, 18.25, 32.0, 5.75, 6.5, 2.5);
+                    const double dCone = SdSpeakerCone(u, v);
+                    const double dSpeaker = std::min(dBody, dCone);
+                    const double spkCov = std::clamp(0.5 - dSpeaker / (2.0 * aaUnit), 0.0, 1.0);
 
-                    // Composite white sine wave over status badge color
-                    const double r = bg.r * (1.0 - strokeCov) + 255.0 * strokeCov;
-                    const double g = bg.g * (1.0 - strokeCov) + 255.0 * strokeCov;
-                    const double b = bg.b * (1.0 - strokeCov) + 255.0 * strokeCov;
+                    // Inner & outer sound wave arcs
+                    const double dArc1 = SdArc(u, v, 34.5, 32.0, kWave1Rad, kWave1HalfAng) - kWaveHalfStroke;
+                    const double dArc2 = SdArc(u, v, 34.5, 32.0, kWave2Rad, kWave2HalfAng) - kWaveHalfStroke;
+                    const double arc1Cov = std::clamp(0.5 - dArc1 / (2.0 * aaUnit), 0.0, 1.0);
+                    const double arc2Cov = std::clamp(0.5 - dArc2 / (2.0 * aaUnit), 0.0, 1.0) * 0.85;
 
-                    // Premultiplied accumulation
+                    const double fgCov = std::max({ spkCov, arc1Cov, arc2Cov });
+
+                    const double r = bg.r * (1.0 - fgCov) + 255.0 * fgCov;
+                    const double g = bg.g * (1.0 - fgCov) + 255.0 * fgCov;
+                    const double b = bg.b * (1.0 - fgCov) + 255.0 * fgCov;
+
                     accR += r * badgeCov;
                     accG += g * badgeCov;
                     accB += b * badgeCov;
