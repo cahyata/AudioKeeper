@@ -19,20 +19,16 @@ Stop speakers, soundbars, monitor audio, DACs, and Bluetooth headsets from clipp
 
 Many modern speakers, monitor audio outputs, soundbars, and Bluetooth receivers ship with an aggressive internal **noise gate** or **auto-standby** circuit. After a brief moment of silence, the amp shuts off, cutting off the first syllable of speech, UI pings, and video playback every time audio resumes.
 
-Existing workarounds are often either headless CLI scripts with no calibration UI, or heavy Electron / `.NET` background apps burning 60-150 MB of RAM just to play a quiet tone.
+Existing workarounds are often headless CLI utilities without a live calibration interface, making it tedious to dial in the exact frequency and dBFS threshold for a specific speaker.
 
 ## Why AudioKeeper?
 
-AudioKeeper is engineered in pure **native C++20 (Win32 + WASAPI)** so you can leave it running at startup and completely forget it exists.
+AudioKeeper is engineered in pure **native C++20 (Win32 + WASAPI)** so you get a live Windows 11 calibration UI while keeping background overhead practically invisible:
 
-| Metric | AudioKeeper | Typical Electron / .NET Utility |
-| :--- | :--- | :--- |
-| **Executable Size** | **~475 KB** (single portable `.exe`) | 50 - 150 MB |
-| **Private RAM** | **~2.8 MB** | 40 - 120 MB |
-| **Idle CPU** | **0.0%** | 0.5 - 2.0% |
-| **Runtime Dependencies** | **None** (built-in Windows DLLs only) | `.NET` / Chromium / VC++ Redist |
-| **Admin / Installer** | **Not required** (portable) | Often required |
-| **Network / Telemetry** | **Zero** (100% offline) | Varies |
+- **~475 KB** single portable `.exe` (no installer, no admin/UAC)
+- **~2.8 MB** private RAM, **0.0%** idle CPU
+- **Zero external dependencies** (built-in Windows DLLs only; no `.NET` or VC++ Redist)
+- **100% offline** (no network calls, no telemetry, no virtual audio drivers)
 
 <!-- Tip: Drop a screenshot at docs/screenshot.png and uncomment below for instant visual appeal
 <p align="center">
